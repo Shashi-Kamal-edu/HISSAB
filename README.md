@@ -15,9 +15,7 @@ Offline income and expense book. No server, no login, no install.
 Double-click `index.html`. It opens in your browser.
 PDF and CSV statements are saved to your Downloads folder.
 
-## Put it on GitHub
-1. Create a new repository and upload `index.html`, `README.md` and `.gitignore`.
-2. Optional: Settings > Pages > Deploy from a branch > `main` / root.
+
 
 ## Your data
 Entries are stored only in your browser, not in the repository.
