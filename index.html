@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hisaab: income and expense book</title>
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--ink:#1c2430;--mute:#667085;--line:#d9dee7;--khata:#9e1b32;--in:#127a50;--out:#c0392b;color-scheme:light}
+body.dark{--bg:#12161d;--card:#1b212b;--ink:#e8ecf2;--mute:#9aa4b5;--line:#303947;--khata:#7d1a2c;--in:#46c28a;--out:#ff7b6b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{background:var(--khata);color:#fff;padding:14px;border-bottom:4px double #f2c14e;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font:700 26px Georgia,serif;margin:0 auto 0 0}
+h2{font:700 18px Georgia,serif;margin:0 0 10px}
+main{max-width:1000px;margin:auto;padding:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:14px}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:8px;max-width:100%}
+button{cursor:pointer}
+.main{background:var(--khata);color:#fff;border-color:var(--khata)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);flex:1 1 130px}
+.tabs{margin-bottom:14px}.tabs .on{background:var(--khata);color:#fff;border-color:var(--khata)}
+.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.totals b{display:block;font-size:22px}
+.in{color:var(--in)}.out{color:var(--out)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:7px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.num{text-align:right;white-space:nowrap}
+.bar{height:8px;background:var(--khata);border-radius:4px}
+textarea{width:100%}
+dialog{color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;width:min(340px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog input{width:100%;margin-bottom:12px}
+#msg{position:fixed;left:12px;right:12px;bottom:12px;background:var(--ink);color:var(--bg);padding:12px;border-radius:6px;text-align:center}
+#msg[hidden]{display:none}
+.note{border-top:1px solid var(--line);padding:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#fab{display:none}
+@media(max-width:600px){
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+input,select,textarea,button{font-size:16px;min-height:44px}
+header{padding:10px;gap:6px}h1{flex-basis:100%;font-size:22px}
+header button{flex:1;font-size:13px;padding:6px}
+main{padding:8px}section{padding:12px;margin-bottom:10px;border-radius:10px}
+.tabs{margin-bottom:10px}.tabs>span{flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto}.tabs>span button{flex:none;white-space:nowrap}.tabs>button{flex:1;font-size:13px;padding:6px}
+.chips,.dl,#form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+input,select{width:100%;min-width:0}
+.dl button{grid-column:1/-1}
+#form label:last-of-type,#save{grid-column:1/-1}
+.totals{grid-template-columns:1fr 1fr}.totals b{font-size:18px;overflow-wrap:anywhere}
+#list,#list tbody,#list td{display:block}
+#list tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:10px 0;border-bottom:1px solid var(--line)}
+#list tr:has(th){display:none}
+#list td{border:0;padding:0;overflow-wrap:anywhere}
+#list td:only-child{grid-column:1/-1}
+#list td:first-child:not(:only-child){grid-column:1/-1;font-size:12px;color:var(--mute)}
+#list td.act{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.act button{min-width:90px}
+#addNote{width:100%}
+#fab{display:block;position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));border-radius:30px;padding:10px 20px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#msg{bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+#views{margin-bottom:6px}#views button{flex:1}#views .on{background:var(--khata);color:#fff;border-color:var(--khata)}
+#graph{display:flex;gap:6px;margin:8px 0}
+.col{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--mute)}
+.pair{height:150px;display:flex;align-items:flex-end;justify-content:center;gap:2px;border-bottom:1px solid var(--line)}
+.pair i{width:40%;max-width:28px;border-radius:3px 3px 0 0;background:var(--in)}.pair i+i{background:var(--out)}
+#trend,#catCompare{font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<h1>Hisaab</h1>
+<button id="theme">Dark / light</button>
+<button id="backup">Back up data</button>
+<button id="restoreBtn">Restore backup</button>
+<input type="file" id="restore" accept=".json" hidden>
+</header>
+<main>
+<nav class="row tabs" aria-label="People"><span class="row" id="tabs"></span><button id="addPerson">+ Add person</button><button id="renamePerson">Rename</button><button id="delPerson">Delete person</button></nav>
+<section>
+<h2>Period</h2>
+<div class="row chips">
+<label>From<input type="date" id="from"></label>
+<label>To<input type="date" id="to"></label>
+<button data-range="month">This month</button>
+<button data-range="last">Last month</button>
+<button data-range="fy">This financial year</button>
+<button data-range="all">All time</button>
+</div>
+<div class="row dl" style="margin-top:10px">
+<button class="main" id="pdf">Download PDF statement</button>
+<button id="csv">Download Excel (CSV)</button>
+</div>
+</section>
+<section class="totals" id="totals"></section>
+<section>
+<h2 id="formTitle">Add entry</h2>
+<form id="form" class="row">
+<label>Type<select id="type"><option value="expense">Expense</option><option value="income">Income</option></select></label>
+<label>Amount (₹)<input type="number" id="amount" min="0.01" max="1000000000" step="0.01" required></label>
+<label>Date<input type="date" id="date" required></label>
+<label>Category<input id="category" list="cats" maxlength="40" required></label>
+<datalist id="cats"></datalist>
+<label>Paid by<select id="mode"><option>UPI</option><option>Cash</option><option>Bank</option><option>Card</option></select></label>
+<label>Note<input id="desc" maxlength="200"></label>
+<button class="main" id="save">Add entry</button>
+<button type="button" id="cancel" hidden>Cancel</button>
+</form>
+</section>
+<section>
+<h2>Entries</h2>
+<input id="search" placeholder="Search category, note or payment mode" style="width:100%">
+<div class="scroll"><table id="list"></table></div>
+</section>
+<section>
+<h2>Where the money went</h2>
+<div id="chart"></div>
+</section>
+<section>
+<h2>Analysis</h2>
+<div class="row" id="views"><button data-view="week">Week</button><button data-view="month">Month</button><button data-view="year">Year</button></div>
+<p id="compare"></p>
+<div class="key"><span class="in">■ Income</span> <span class="out">■ Expense</span></div>
+<div id="graph"></div>
+<div class="scroll"><table id="trend"></table></div>
+<h2 style="margin-top:16px">Spending by category</h2>
+<div class="scroll"><table id="catCompare"></table></div>
+</section>
+<section>
+<h2>Monthly budget</h2>
+<label>Spending limit (₹)<input type="number" id="budget" min="0"></label>
+<p id="budgetText"></p>
+</section>
+<section>
+<h2>Notes</h2>
+<textarea id="noteText" rows="3" placeholder="Udhaar, bill reminders, plans…"></textarea>
+<button class="main" id="addNote">Save note</button>
+<div id="notes"></div>
+</section>
+</main>
+<dialog id="dlg" aria-labelledby="dlgText"><p id="dlgText"></p><input id="dlgInput" maxlength="40" aria-labelledby="dlgText"><div class="row"><button type="button" class="main" id="dlgOk">OK</button><button type="button" id="dlgNo">Cancel</button></div></dialog>
+<button type="button" class="main" id="fab">+ Add entry</button>
+<div id="msg" role="status" hidden></div>
+<script>
+const KEY='hisaab-v1', $=id=>document.getElementById(id);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const person=(name,d={})=>({id:d.id||uid(),name,tx:d.tx||[],notes:d.notes||[],budget:+d.budget||0});
+function normalize(d){
+  const people=Array.isArray(d.people)&&d.people.length?d.people:[person('Person 1',{tx:d.tx,notes:d.notes,budget:d.budget})];
+  return {people,active:people.some(x=>x.id===d.active)?d.active:people[0].id,dark:!!d.dark};
+}
+let msgTimer;
+function notify(text){
+  $('msg').textContent=text; $('msg').hidden=false;
+  clearTimeout(msgTimer); msgTimer=setTimeout(()=>$('msg').hidden=true,5000);
+}
+// In-page replacement for confirm() and prompt(). Resolves null on cancel.
+function ask(text,value){
+  const d=$('dlg'), box=$('dlgInput'), typing=value!==undefined;
+  $('dlgText').textContent=text; box.hidden=!typing; box.value=value||'';
+  d.returnValue=''; d.showModal(); (typing?box:$('dlgNo')).focus();
+  return new Promise(res=>d.addEventListener('close',()=>res(d.returnValue==='ok'?(typing?box.value.trim():true):null),{once:true}));
+}
+$('dlgOk').onclick=()=>$('dlg').close('ok');
+$('dlgNo').onclick=()=>$('dlg').close('');
+$('dlgInput').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault(); $('dlg').close('ok');}};
+let db=normalize({}), P, editId=null, canSave=true;
+try{const s=localStorage.getItem(KEY); if(s) db=normalize(JSON.parse(s));}
+catch(e){canSave=false; notify('Saved data could not be read, so saving is off to protect it.');}
+P=db.people.find(x=>x.id===db.active);
+function save(){
+  if(!canSave) return;
+  try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){notify('Could not save. Download a backup now.');}
+}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const money=p=>(p<0?'-':'')+'₹'+(Math.abs(p)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sum=(a,type)=>a.filter(t=>t.type===type).reduce((n,t)=>n+t.paise,0);
+const net=a=>sum(a,'income')-sum(a,'expense');
+const inRange=()=>P.tx.filter(t=>(!$('from').value||t.date>=$('from').value)&&(!$('to').value||t.date<=$('to').value)).sort((a,b)=>a.date.localeCompare(b.date));
+const opening=()=>$('from').value?net(P.tx.filter(t=>t.date<$('from').value)):0;
+
+function setRange(r){
+  const n=new Date(), y=n.getFullYear(), m=n.getMonth();
+  let a='',b='';
+  if(r==='month'){a=iso(new Date(y,m,1)); b=iso(new Date(y,m+1,0));}
+  if(r==='last'){a=iso(new Date(y,m-1,1)); b=iso(new Date(y,m,0));}
+  if(r==='fy'){const s=m>=3?y:y-1; a=s+'-04-01'; b=(s+1)+'-03-31';}
+  $('from').value=a; $('to').value=b; render();
+}
+
+function render(){
+  document.body.classList.toggle('dark',db.dark);
+  $('tabs').innerHTML=db.people.map(x=>`<button class="${x===P?'on':''}" aria-pressed="${x===P}" data-person="${esc(x.id)}">${esc(x.name)}</button>`).join('');
+  const rows=inRange(), inc=sum(rows,'income'), exp=sum(rows,'expense'), open=opening();
+  $('totals').innerHTML=[['Opening balance',open,''],['Income',inc,'in'],['Expense',exp,'out'],['Closing balance',open+inc-exp,'']]
+    .map(([l,v,c])=>`<div>${l}<b class="${c}">${money(v)}</b></div>`).join('');
+
+  const q=$('search').value.toLowerCase();
+  const shown=rows.filter(t=>`${t.category} ${t.desc} ${t.mode}`.toLowerCase().includes(q)).reverse();
+  $('list').innerHTML=shown.length?'<tr><th>Date</th><th>Details</th><th class="num">Amount</th><th></th></tr>'+shown.map(t=>
+    `<tr><td>${esc(t.date)}</td><td>${esc(t.category)}<br><small>${esc(t.mode)} ${esc(t.desc)}</small></td>
+    <td class="num ${t.type==='income'?'in':'out'}">${t.type==='income'?'+':'-'}${money(t.paise)}</td>
+    <td class="num act"><button data-edit="${esc(t.id)}">Edit</button> <button data-del="${esc(t.id)}">Delete</button></td></tr>`).join('')
+    :'<tr><td>No entries found. Add one above or change the period.</td></tr>';
+
+  const cats={};
+  rows.filter(t=>t.type==='expense').forEach(t=>cats[t.category]=(cats[t.category]||0)+t.paise);
+  $('chart').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>
+    `<p>${esc(c)}: ${money(v)} (${Math.round(v/exp*100)}%)</p><div class="bar" style="width:${v/exp*100}%"></div>`).join('')||'No expenses in this period.';
+
+  $('cats').innerHTML=[...new Set(['Food','Rent','Travel','Bills','Shopping','Study','Health','Salary','YouTube','Sponsorship',...P.tx.map(t=>t.category)])]
+    .map(c=>`<option value="${esc(c)}">`).join('');
+
+  const month=iso(new Date()).slice(0,7);
+  const spent=sum(P.tx.filter(t=>t.date.startsWith(month)),'expense'), lim=P.budget*100;
+  $('budget').value=P.budget||'';
+  $('budgetText').innerHTML=!lim?'Set a limit to track this month’s spending.':
+    spent>lim?`<b class="out">Over budget by ${money(spent-lim)}</b>`:`${money(spent)} spent, ${money(lim-spent)} left this month.`;
+
+  analyse();
+  $('notes').innerHTML=P.notes.map(n=>`<div class="note">${esc(n.text)}<br><small>${esc(n.date)}</small> <button data-note="${esc(n.id)}">Delete note</button></div>`).join('');
+}
+
+let view='month';
+// Period number i steps back from today (0 = current). Weeks start on Monday.
+function bounds(i){
+  const n=new Date(), y=n.getFullYear(), m=n.getMonth();
+  if(view==='week'){const d=n.getDate()-(n.getDay()+6)%7-7*i; return [new Date(y,m,d),new Date(y,m,d+6)];}
+  if(view==='month') return [new Date(y,m-i,1),new Date(y,m-i+1,0)];
+  return [new Date(y-i,0,1),new Date(y-i,11,31)];
+}
+// The same point in the previous period, so a half-finished month is compared fairly.
+function samePoint(){
+  const n=new Date(), y=n.getFullYear(), m=n.getMonth(), d=n.getDate();
+  if(view==='week') return new Date(y,m,d-7);
+  const py=view==='year'?y-1:y, pm=view==='year'?m:m-1, last=new Date(py,pm+1,0).getDate();
+  const monthEnd=view==='month'&&d===new Date(y,m+1,0).getDate();
+  return new Date(py,pm,monthEnd?last:Math.min(d,last));
+}
+const between=(a,b)=>P.tx.filter(t=>t.date>=iso(a)&&t.date<=iso(b)&&t.date<=iso(new Date()));
+function change(now,before){
+  if(!before) return now?'new':'no change';
+  const p=Math.round((now-before)/before*100);
+  return p?`${p>0?'▲':'▼'} ${Math.abs(p)}%`:'no change';
+}
+function analyse(){
+  document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('on',x.dataset.view===view));
+  const now=between(bounds(0)[0],new Date()), before=between(bounds(1)[0],samePoint());
+  $('compare').innerHTML=`<b>This ${view} so far, compared with the same days last ${view}</b><br>`+
+    ['income','expense'].map(k=>`${k==='income'?'Income':'Expense'}: ${money(sum(now,k))} vs ${money(sum(before,k))} (${change(sum(now,k),sum(before,k))})`).join('<br>');
+
+  const count={week:8,month:6,year:5}[view];
+  const data=[...Array(count).keys()].reverse().map(i=>{
+    const [a,b]=bounds(i), rows=between(a,b);
+    const label=view==='week'?a.toLocaleDateString('en-IN',{day:'numeric',month:'short'}):view==='month'?a.toLocaleDateString('en-IN',{month:'short',year:'2-digit'}):String(a.getFullYear());
+    return {label,inc:sum(rows,'income'),exp:sum(rows,'expense')};
+  });
+  const max=Math.max(1,...data.flatMap(x=>[x.inc,x.exp]));
+  $('graph').innerHTML=data.map(x=>`<div class="col" title="${x.label}: income ${money(x.inc)}, expense ${money(x.exp)}"><div class="pair"><i style="height:${x.inc/max*100}%"></i><i style="height:${x.exp/max*100}%"></i></div>${x.label}</div>`).join('');
+  $('trend').innerHTML=`<tr><th>${view==='week'?'Week from':view==='month'?'Month':'Year'}</th><th class="num">Income</th><th class="num">Expense</th><th class="num">Saved</th></tr>`+
+    data.slice().reverse().map(x=>`<tr><td>${x.label}</td><td class="num">${money(x.inc)}</td><td class="num">${money(x.exp)}</td><td class="num">${money(x.inc-x.exp)}</td></tr>`).join('');
+
+  const cats={};
+  [now,before].forEach((rows,i)=>rows.filter(t=>t.type==='expense').forEach(t=>{(cats[t.category]||=[0,0])[i]+=t.paise;}));
+  const list=Object.entries(cats).sort((a,b)=>b[1][0]-a[1][0]);
+  $('catCompare').innerHTML=list.length?`<tr><th>Category</th><th class="num">This ${view}</th><th class="num">Last ${view}</th><th class="num">Change</th></tr>`+
+    list.map(([c,[a,b]])=>`<tr><td>${esc(c)}</td><td class="num">${money(a)}</td><td class="num">${money(b)}</td><td class="num">${change(a,b)}</td></tr>`).join('')
+    :'<tr><td>No expenses to compare yet.</td></tr>';
+}
+
+function resetForm(){
+  editId=null; $('form').reset(); $('date').value=iso(new Date());
+  $('formTitle').textContent=$('save').textContent='Add entry'; $('cancel').hidden=true;
+}
+
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const t={id:editId||uid(),type:$('type').value,paise:Math.round($('amount').value*100),date:$('date').value,category:$('category').value.trim(),mode:$('mode').value,desc:$('desc').value.trim()};
+  if(!t.category||t.paise<=0) return notify('Enter a category and an amount above zero.');
+  const same=P.tx.find(x=>x.id!==t.id&&x.category.toLowerCase()===t.category.toLowerCase());
+  if(same) t.category=same.category;
+  const i=P.tx.findIndex(x=>x.id===t.id);
+  i<0?P.tx.push(t):P.tx[i]=t;
+  save(); resetForm(); render();
+  if(($('from').value&&t.date<$('from').value)||($('to').value&&t.date>$('to').value)) notify('Saved. It is outside the selected period, so it is not shown below.');
+};
+$('cancel').onclick=resetForm;
+$('fab').onclick=()=>{resetForm(); $('form').scrollIntoView({block:'center'}); $('amount').focus({preventScroll:true});};
+
+function openPerson(id){
+  P=db.people.find(x=>x.id===id); db.active=id;
+  $('search').value=$('noteText').value='';
+  save(); resetForm(); render();
+}
+function taken(name,except){
+  const yes=db.people.some(x=>x!==except&&x.name.toLowerCase()===name.toLowerCase());
+  if(yes) notify('That name is already used. Choose a different one.');
+  return yes;
+}
+$('addPerson').onclick=async()=>{
+  const name=await ask('Name of the person',''); if(!name||taken(name)) return;
+  const x=person(name); db.people.push(x); openPerson(x.id);
+};
+$('renamePerson').onclick=async()=>{
+  const name=await ask('New name',P.name); if(!name||taken(name,P)) return;
+  P.name=name; save(); render();
+};
+$('delPerson').onclick=async()=>{
+  if(db.people.length===1) return notify('You need at least one person.');
+  if(!await ask(`Delete ${P.name} with all entries and notes? This cannot be undone.`)) return;
+  db.people=db.people.filter(x=>x!==P); openPerson(db.people[0].id);
+};
+
+document.addEventListener('click',async e=>{
+  const d=e.target.dataset;
+  if(d.view){view=d.view; analyse();}
+  if(d.range) setRange(d.range);
+  if(d.person) openPerson(d.person);
+  if(d.edit){
+    const t=P.tx.find(x=>x.id===d.edit); editId=t.id;
+    ['type','date','category','mode','desc'].forEach(k=>$(k).value=t[k]);
+    $('amount').value=t.paise/100;
+    $('formTitle').textContent='Edit entry'; $('save').textContent='Save changes'; $('cancel').hidden=false;
+    $('form').scrollIntoView();
+  }
+  if(d.del&&await ask('Delete this entry?')){P.tx=P.tx.filter(x=>x.id!==d.del); if(editId===d.del) resetForm(); save(); render();}
+  if(d.note&&await ask('Delete this note?')){P.notes=P.notes.filter(x=>x.id!==d.note); save(); render();}
+});
+
+$('search').oninput=render;
+['from','to'].forEach(id=>$(id).onchange=()=>{
+  const a=$('from').value, b=$('to').value;
+  if(a&&b&&a>b){$('from').value=b; $('to').value=a; notify('"From" was after "To", so the dates were swapped.');}
+  render();
+});
+// keep two open browser tabs from overwriting each other
+addEventListener('storage',e=>{
+  if(e.key!==KEY||!e.newValue) return;
+  const id=P.id; db=normalize(JSON.parse(e.newValue));
+  P=db.people.find(x=>x.id===id)||db.people[0]; db.active=P.id; render();
+});
+$('budget').onchange=e=>{P.budget=Math.max(0,+e.target.value); save(); render();};
+$('theme').onclick=()=>{db.dark=!db.dark; save(); render();};
+$('addNote').onclick=()=>{
+  const text=$('noteText').value.trim(); if(!text) return;
+  P.notes.unshift({id:uid(),text,date:iso(new Date())}); $('noteText').value=''; save(); render();
+};
+
+function download(name,text,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const period=()=>`${$('from').value||'start'} to ${$('to').value||'latest'}`;
+function statement(){
+  let bal=opening();
+  return inRange().map(t=>{
+    bal+=t.type==='income'?t.paise:-t.paise;
+    return [t.date,t.category,t.desc,t.mode,t.type==='income'?t.paise:0,t.type==='expense'?t.paise:0,bal];
+  });
+}
+$('csv').onclick=()=>{
+  const cell=v=>{v=String(v); if(/^[=+\-@\t\r]/.test(v)&&isNaN(v)) v="'"+v; return '"'+v.replace(/"/g,'""')+'"';};
+  const rows=[['Date','Category','Note','Paid by','Opening balance','Income','Expense','Balance'],['','','','',opening()/100,'','',''],
+    ...statement().map(r=>[...r.slice(0,4),'',...r.slice(4).map(v=>v/100)])];
+  download(fileName('csv'),'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv');
+};
+const fileName=ext=>`hisaab ${P.name.replace(/[\\/:*?"<>|]/g,'-')} ${period()}.${ext}`;
+
+// Draws the statement on A4-sized canvases, so ₹ and Hindi text print correctly.
+function statementPages(){
+  const W=1240,H=1754,M=60, widths=[140,170,230,90,160,160,170], pages=[];
+  const rows=inRange(), open=opening();
+  let ctx,y;
+  const font=(size,bold)=>ctx.font=`${bold?'bold ':''}${size}px system-ui,sans-serif`;
+  const wrap=(text,max)=>{
+    const lines=[]; let line='';
+    for(const ch of String(text).replace(/\s+/g,' ')){
+      if(line&&ctx.measureText(line+ch).width>max){
+        const cut=line.lastIndexOf(' ');
+        if(cut>0){lines.push(line.slice(0,cut)); line=line.slice(cut+1)+ch;} else {lines.push(line); line=ch;}
+      } else line+=ch;
+    }
+    return [...lines,line];
+  };
+  const row=(cells,bold)=>{
+    font(19,bold);
+    const lines=cells.map((v,i)=>wrap(v,widths[i]-12).slice(0,40)), h=Math.max(...lines.map(l=>l.length))*25+12;
+    if(y+h>H-M){newPage(); row(cells,bold); return;}
+    let x=M;
+    lines.forEach((l,i)=>{
+      ctx.textAlign=i>3?'right':'left';
+      l.forEach((t,j)=>ctx.fillText(t,i>3?x+widths[i]-6:x+6,y+24+j*25));
+      x+=widths[i];
+    });
+    y+=h; ctx.fillRect(M,y,W-2*M,1);
+  };
+  const header=()=>row(['Date','Category','Note','Paid by','Income','Expense','Balance'],true);
+  function newPage(){
+    const c=document.createElement('canvas'); c.width=W; c.height=H; pages.push(c);
+    ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#000';
+    y=M; if(pages.length>1) header();
+  }
+  newPage();
+  const line=(t,size,bold)=>{font(size,bold); wrap(t,W-2*M).forEach(l=>{y+=size*1.5; ctx.fillText(l,M,y);});};
+  line('Hisaab statement: '+P.name,34,true);
+  line('Period: '+period(),22);
+  line('Opening balance: '+money(open),22);
+  line('Total income: '+money(sum(rows,'income')),22);
+  line('Total expense: '+money(sum(rows,'expense')),22);
+  line('Closing balance: '+money(open+net(rows)),24,true);
+  y+=24; header();
+  statement().forEach(r=>row(r.map((v,i)=>i>3?money(v):v)));
+  return pages;
+}
+// Minimal PDF writer: one JPEG image per page.
+function makePdf(canvases){
+  const parts=[], offsets=[]; let size=0;
+  const push=x=>{if(typeof x==='string') x=new TextEncoder().encode(x); parts.push(x); size+=x.length;};
+  const obj=(n,dict,stream)=>{
+    offsets[n]=size; push(`${n} 0 obj\n${dict}\n`);
+    if(stream!==undefined){push('stream\n'); push(stream); push('\nendstream\n');}
+    push('endobj\n');
+  };
+  push('%PDF-1.4\n');
+  obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+  obj(2,`<</Type/Pages/Count ${canvases.length}/Kids[${canvases.map((c,i)=>`${3+i*3} 0 R`).join(' ')}]>>`);
+  canvases.forEach((c,i)=>{
+    const n=3+i*3, jpg=Uint8Array.from(atob(c.toDataURL('image/jpeg',.92).split(',')[1]),x=>x.charCodeAt(0));
+    const draw='q 595 0 0 842 0 0 cm /I Do Q';
+    obj(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);
+    obj(n+1,`<</Length ${draw.length}>>`,draw);
+    obj(n+2,`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>`,jpg);
+  });
+  const start=size, count=offsets.length;
+  push(`xref\n0 ${count}\n0000000000 65535 f \n`+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join(''));
+  push(`trailer\n<</Size ${count}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+$('pdf').onclick=()=>{download(fileName('pdf'),makePdf(statementPages()),'application/pdf'); notify('PDF downloaded. Check your Downloads folder.');};
+
+$('backup').onclick=()=>download(`hisaab-backup-${iso(new Date())}.json`,JSON.stringify(db),'application/json');
+$('restoreBtn').onclick=()=>$('restore').click();
+$('restore').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{
+    const raw=JSON.parse(await f.text());
+    if(!Array.isArray(raw.people)&&!Array.isArray(raw.tx)) throw 0;
+    const d=normalize(raw);
+    const ok=d.people.every(x=>typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.notes)&&x.notes.every(n=>n&&typeof n.text==='string')&&Array.isArray(x.tx)&&
+      x.tx.every(t=>Number.isInteger(t.paise)&&typeof t.date==='string'&&typeof t.category==='string'&&['income','expense'].includes(t.type)));
+    if(!ok) throw 0;
+    if(await ask('Replace the data of ALL people with this backup?')){db=d; canSave=true; openPerson(db.active); notify('Backup restored.');}
+  }catch(x){notify('This is not a valid Hisaab backup file.');}
+  e.target.value='';
+};
+
+resetForm(); setRange('month');
+</script>
+</body>
+</html>
